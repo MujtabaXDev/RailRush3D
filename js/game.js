@@ -22,12 +22,17 @@ class RailRushGame {
     this.missionDoneThisRun = false;
     this.revivedThisRun = false;
 
-    // Adrenaline Near-Miss Combo
+    // Adrenaline Near-Miss Combo & Milestones
     this.nearMissCombo = 0;
     this.nearMissComboTimer = 0;
     this.fovPunch = 0;
+    this.nextMilestone = 500;
+    this.camBank = 0;
+    this.isCountingDown = false;
+    this.countdownTimerId = null;
 
-    // Screen FX & Input Buffering
+    // Screen FX, Touch Streaks & Input Buffering
+    this.swipeStreaks = [];
     this.shakeTime = 0;
     this.shakeIntensity = 0;
     this.lastSpaceTap = 0;
@@ -35,6 +40,10 @@ class RailRushGame {
     this.queueTimer = 0;
     this.elapsed = 0;
     this.lastFrameTime = performance.now();
+
+    // Detect touch/mobile devices to hide desktop D-pad & show swipe hints
+    this.isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    if (this.isTouchDevice) document.body.classList.add('is-touch-device');
 
     this._initRenderer();
     this._initSpeedLines();
@@ -83,30 +92,68 @@ class RailRushGame {
     this.speedCanvas.height = window.innerHeight;
   }
 
-  _drawSpeedLines(intensity) {
+  _addSwipeStreak(x1, y1, x2, y2, color = '#00f5d4') {
+    this.swipeStreaks.push({ x1, y1, x2, y2, color, life: 0.24, maxLife: 0.24 });
+    if (this.swipeStreaks.length > 6) this.swipeStreaks.shift();
+  }
+
+  _vibrate(pattern) {
+    if (navigator.vibrate && this.isTouchDevice) {
+      try { navigator.vibrate(pattern); } catch (e) { /* ignore */ }
+    }
+  }
+
+  _drawSpeedLines(intensity, dt = 0.016) {
     if (!this.speedCtx || !this.speedCanvas) return;
     const w = this.speedCanvas.width;
     const h = this.speedCanvas.height;
     this.speedCtx.clearRect(0, 0, w, h);
-    if (intensity <= 0.04 || !this.highGraphics) return;
 
-    const cx = w * 0.5;
-    const cy = h * 0.48;
-    const count = Math.floor(14 + intensity * 22);
-    this.speedCtx.save();
-    this.speedCtx.strokeStyle = `rgba(255, 255, 255, ${(intensity * 0.24).toFixed(3)})`;
-    this.speedCtx.lineWidth = 2;
+    if (intensity > 0.04 && this.highGraphics) {
+      const cx = w * 0.5;
+      const cy = h * 0.48;
+      const count = Math.floor(14 + intensity * 22);
+      this.speedCtx.save();
+      this.speedCtx.strokeStyle = `rgba(255, 255, 255, ${(intensity * 0.24).toFixed(3)})`;
+      this.speedCtx.lineWidth = 2;
 
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2 + Math.sin(this.elapsed * 9 + i) * 0.08;
-      const innerR = Math.min(w, h) * (0.36 + ((i * 37) % 10) * 0.014);
-      const outerR = Math.max(w, h) * 0.78;
-      this.speedCtx.beginPath();
-      this.speedCtx.moveTo(cx + Math.cos(angle) * innerR, cy + Math.sin(angle) * innerR);
-      this.speedCtx.lineTo(cx + Math.cos(angle) * outerR, cy + Math.sin(angle) * outerR);
-      this.speedCtx.stroke();
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2 + Math.sin(this.elapsed * 9 + i) * 0.08;
+        const innerR = Math.min(w, h) * (0.36 + ((i * 37) % 10) * 0.014);
+        const outerR = Math.max(w, h) * 0.78;
+        this.speedCtx.beginPath();
+        this.speedCtx.moveTo(cx + Math.cos(angle) * innerR, cy + Math.sin(angle) * innerR);
+        this.speedCtx.lineTo(cx + Math.cos(angle) * outerR, cy + Math.sin(angle) * outerR);
+        this.speedCtx.stroke();
+      }
+      this.speedCtx.restore();
     }
-    this.speedCtx.restore();
+
+    // Draw fading neon touch swipe streaks for crisp mobile tactile feedback
+    if (this.swipeStreaks.length > 0) {
+      this.speedCtx.save();
+      this.speedCtx.lineCap = 'round';
+      for (let i = this.swipeStreaks.length - 1; i >= 0; i--) {
+        const s = this.swipeStreaks[i];
+        s.life -= dt;
+        if (s.life <= 0) {
+          this.swipeStreaks.splice(i, 1);
+          continue;
+        }
+        const alpha = s.life / s.maxLife;
+        const grad = this.speedCtx.createLinearGradient(s.x1, s.y1, s.x2, s.y2);
+        grad.addColorStop(0, 'rgba(255,255,255,0)');
+        grad.addColorStop(1, s.color);
+        this.speedCtx.globalAlpha = alpha * 0.85;
+        this.speedCtx.strokeStyle = grad;
+        this.speedCtx.lineWidth = 5 * alpha + 2;
+        this.speedCtx.beginPath();
+        this.speedCtx.moveTo(s.x1, s.y1);
+        this.speedCtx.lineTo(s.x2, s.y2);
+        this.speedCtx.stroke();
+      }
+      this.speedCtx.restore();
+    }
   }
 
   _initScene() {
@@ -150,6 +197,11 @@ class RailRushGame {
       stumbleVignette: document.getElementById('stumble-vignette'),
       impactFlash: document.getElementById('impact-flash'),
       expressAlert: document.getElementById('express-alert'),
+      comboPill: document.getElementById('combo-pill'),
+      comboText: document.getElementById('combo-text'),
+      comboFill: document.getElementById('combo-fill'),
+      countdownOverlay: document.getElementById('countdown-overlay'),
+      countdownNum: document.getElementById('countdown-num'),
       ctrlUp: document.getElementById('ctrl-up'),
       ctrlDown: document.getElementById('ctrl-down'),
       ctrlLeft: document.getElementById('ctrl-left'),
@@ -162,6 +214,9 @@ class RailRushGame {
       menuMult: document.getElementById('menu-mult-badge'),
 
       pauseScreen: document.getElementById('screen-pause'),
+      pauseMissionText: document.getElementById('pause-mission-text'),
+      pauseMissionFill: document.getElementById('pause-mission-fill'),
+      pauseMissionPct: document.getElementById('pause-mission-pct'),
       gameOverScreen: document.getElementById('screen-gameover'),
       goScore: document.getElementById('go-score'),
       goBest: document.getElementById('go-best'),
@@ -294,51 +349,133 @@ class RailRushGame {
       }
     });
 
-    // Touch / Swipe & Mouse Drag
+    // Auto-pause when switching tabs/apps on mobile or desktop
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.state === 'PLAYING' && !this.isCountingDown) {
+        this.togglePause();
+      }
+    });
+    window.addEventListener('blur', () => {
+      if (this.state === 'PLAYING' && !this.isCountingDown) {
+        this.togglePause();
+      }
+    });
+
+    // Ultra-Responsive Zero-Latency Touch Swipe (Triggers on touchmove + Chained Swipes + Double-Tap)
+    const SWIPE_THRESHOLD = 20;
+    const CHAIN_COOLDOWN_MS = 115;
+    let activeTouchId = null;
     let startX = 0;
     let startY = 0;
-    let tracking = false;
+    let touchStartTime = 0;
+    let lastSwipeTime = 0;
+    let swipedThisTouch = false;
     let lastTapTime = 0;
 
-    const onStart = (x, y) => {
-      if (this.state !== 'PLAYING') return;
-      startX = x;
-      startY = y;
-      tracking = true;
+    const triggerSwipe = (dx, dy, curX, curY) => {
+      if (Math.abs(dx) > Math.abs(dy)) {
+        this._handleMove(dx > 0 ? 1 : -1);
+        this._addSwipeStreak(startX, startY, curX, curY, '#00f5d4');
+      } else if (dy < 0) {
+        this._handleJump();
+        this._addSwipeStreak(startX, startY, curX, curY, '#00ff88');
+      } else {
+        this._handleRoll();
+        this._addSwipeStreak(startX, startY, curX, curY, '#ffbe0b');
+      }
+      this._vibrate(10);
     };
 
-    const onEnd = (x, y) => {
-      if (!tracking || this.state !== 'PLAYING') return;
-      tracking = false;
-      const dx = x - startX;
-      const dy = y - startY;
+    const container = this.container;
+    container.addEventListener('touchstart', (e) => {
+      if (!this.isTouchDevice) {
+        this.isTouchDevice = true;
+        document.body.classList.add('is-touch-device');
+      }
+      if (this.state !== 'PLAYING' || this.isCountingDown) return;
+      if (e.target && e.target.closest && e.target.closest('button')) return;
+      e.preventDefault();
+      const t = e.changedTouches[0];
+      activeTouchId = t.identifier;
+      startX = t.clientX;
+      startY = t.clientY;
+      touchStartTime = performance.now();
+      swipedThisTouch = false;
+    }, { passive: false });
+
+    container.addEventListener('touchmove', (e) => {
+      if (this.state !== 'PLAYING' || this.isCountingDown) return;
+      e.preventDefault();
+      if (activeTouchId === null) return;
+      let touch = null;
+      for (let i = 0; i < e.touches.length; i++) {
+        if (e.touches[i].identifier === activeTouchId) { touch = e.touches[i]; break; }
+      }
+      if (!touch) return;
+
+      const now = performance.now();
+      const dx = touch.clientX - startX;
+      const dy = touch.clientY - startY;
       const dist = Math.hypot(dx, dy);
 
-      if (dist < 28) {
-        const now = performance.now();
+      if (dist >= SWIPE_THRESHOLD) {
+        if (!swipedThisTouch || now - lastSwipeTime >= CHAIN_COOLDOWN_MS) {
+          triggerSwipe(dx, dy, touch.clientX, touch.clientY);
+          swipedThisTouch = true;
+          lastSwipeTime = now;
+          // Re-anchor so player can chain Jump -> Fast-Fall or Left -> Right smoothly without lifting thumb!
+          startX = touch.clientX;
+          startY = touch.clientY;
+        }
+      }
+    }, { passive: false });
+
+    container.addEventListener('touchend', (e) => {
+      if (activeTouchId === null) return;
+      let ended = null;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === activeTouchId) { ended = e.changedTouches[i]; break; }
+      }
+      if (!ended) return;
+      activeTouchId = null;
+
+      if (this.state !== 'PLAYING' || this.isCountingDown) return;
+      const now = performance.now();
+      if (!swipedThisTouch && now - touchStartTime < 260) {
         if (now - lastTapTime < 300) {
           this.activateHoverboard();
           lastTapTime = 0;
         } else {
           lastTapTime = now;
         }
-        return;
       }
+    }, { passive: true });
 
+    container.addEventListener('touchcancel', () => {
+      activeTouchId = null;
+    }, { passive: true });
+
+    // Desktop Mouse Drag support
+    let mouseDown = false;
+    let mStartX = 0;
+    let mStartY = 0;
+    const canvas = this.renderer.domElement;
+    canvas.addEventListener('mousedown', (e) => {
+      if (this.state !== 'PLAYING' || this.isCountingDown) return;
+      mouseDown = true;
+      mStartX = e.clientX;
+      mStartY = e.clientY;
+    });
+    canvas.addEventListener('mouseup', (e) => {
+      if (!mouseDown || this.state !== 'PLAYING' || this.isCountingDown) return;
+      mouseDown = false;
+      const dx = e.clientX - mStartX;
+      const dy = e.clientY - mStartY;
+      if (Math.hypot(dx, dy) < 26) return;
       if (Math.abs(dx) > Math.abs(dy)) this._handleMove(dx > 0 ? 1 : -1);
       else if (dy < 0) this._handleJump();
       else this._handleRoll();
-    };
-
-    const canvas = this.renderer.domElement;
-    canvas.addEventListener('touchstart', (e) => {
-      if (e.touches.length > 0) onStart(e.touches[0].clientX, e.touches[0].clientY);
-    }, { passive: true });
-    canvas.addEventListener('touchend', (e) => {
-      if (e.changedTouches.length > 0) onEnd(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
-    }, { passive: true });
-    canvas.addEventListener('mousedown', (e) => onStart(e.clientX, e.clientY));
-    canvas.addEventListener('mouseup', (e) => onEnd(e.clientX, e.clientY));
+    });
   }
 
   _pulseControl(el) {
@@ -419,10 +556,14 @@ class RailRushGame {
     this.nearMissCombo = 0;
     this.nearMissComboTimer = 0;
     this.fovPunch = 0;
+    this.nextMilestone = 500;
+    this.camBank = 0;
     this.missionDoneThisRun = false;
     this.revivedThisRun = false;
     this.queuedAction = null;
     this.shakeTime = 0;
+    this.swipeStreaks = [];
+    this._cancelCountdown();
 
     this.player.reset();
     this.world.reset();
@@ -440,6 +581,46 @@ class RailRushGame {
     this._updateHUD();
   }
 
+  _cancelCountdown() {
+    if (this.countdownTimerId) {
+      clearTimeout(this.countdownTimerId);
+      this.countdownTimerId = null;
+    }
+    this.isCountingDown = false;
+    if (this.ui.countdownOverlay) this.ui.countdownOverlay.classList.add('hidden');
+  }
+
+  _startCountdown(onDone) {
+    this._cancelCountdown();
+    this.isCountingDown = true;
+    this.state = 'PAUSED';
+    const steps = ['3', '2', '1', 'GO!'];
+    let idx = 0;
+    this.ui.countdownOverlay.classList.remove('hidden');
+
+    const nextStep = () => {
+      if (!this.isCountingDown) return;
+      const txt = steps[idx];
+      this.ui.countdownNum.textContent = txt;
+      this.ui.countdownNum.classList.remove('pop');
+      void this.ui.countdownNum.offsetWidth;
+      this.ui.countdownNum.classList.add('pop');
+      if (txt === 'GO!') this.audio.playPowerup();
+      else this.audio.playButton();
+      idx++;
+      if (idx < steps.length) {
+        this.countdownTimerId = setTimeout(nextStep, 620);
+      } else {
+        this.countdownTimerId = setTimeout(() => {
+          this.isCountingDown = false;
+          this.ui.countdownOverlay.classList.add('hidden');
+          onDone();
+        }, 460);
+      }
+    };
+    nextStep();
+  }
+
   reviveRun() {
     const REVIVE_COST = 100;
     if (this.revivedThisRun || this.saveData.totalCoins < REVIVE_COST) {
@@ -450,44 +631,69 @@ class RailRushGame {
     window.RailRush.Storage.save(this.saveData);
 
     this.revivedThisRun = true;
-    this.state = 'PLAYING';
     this.player.crashed = false;
     this.player.bodyGroup.rotation.set(0, 0, 0);
     this.player.bodyGroup.position.set(0, 0, 0);
     this.player.stumbleTimer = 0;
-    this.player.invulnTimer = 2.4;
-    this.obstacles.clearAhead(-65, 16, this.particles);
+    this.player.invulnTimer = 2.6;
+    this.obstacles.clearAhead(-68, 16, this.particles);
 
     this.ui.gameOverScreen.classList.add('hidden');
     this.ui.hud.classList.remove('hidden');
-    this.audio.startMusic();
-    this.audio.playPowerup();
     this.particles.emitShockwave(this.player.root.position.x, this.player.y + 1.0, 0, 0x00ff88);
     this._flashScreen('rgba(0, 255, 136, 0.42)');
-    this._showToast('SECOND WIND! KEEP RUNNING!', '#00ff88');
-    this.lastFrameTime = performance.now();
+    this._vibrate([20, 40, 20]);
+
+    this._startCountdown(() => {
+      this.state = 'PLAYING';
+      this.lastFrameTime = performance.now();
+      this.audio.startMusic();
+      this._showToast('SECOND WIND! KEEP RUNNING!', '#00ff88');
+    });
+  }
+
+  _getMissionProgressValue() {
+    const m = this._getActiveMission();
+    let current = 0;
+    if (m.type === 'runCoins') current = this.runCoins;
+    else if (m.type === 'runJumps') current = this.runJumps;
+    else if (m.type === 'runScore') current = this.score;
+    else if (m.type === 'runRolls') current = this.runRolls;
+    else if (m.type === 'runNearMiss') current = this.runNearMiss;
+    else if (m.type === 'runPowerups') current = this.runPowerups;
+    return { mission: m, current, pct: Math.min(100, Math.floor((current / m.target) * 100)) };
   }
 
   togglePause() {
+    if (this.isCountingDown) return;
     if (this.state === 'PLAYING') {
       this.state = 'PAUSED';
+      const prog = this._getMissionProgressValue();
+      if (this.ui.pauseMissionText) this.ui.pauseMissionText.textContent = prog.mission.desc;
+      if (this.ui.pauseMissionFill) this.ui.pauseMissionFill.style.width = `${prog.pct}%`;
+      if (this.ui.pauseMissionPct) this.ui.pauseMissionPct.textContent = `${prog.pct}%`;
       this.ui.pauseScreen.classList.remove('hidden');
       this.audio.stopMusic();
     } else if (this.state === 'PAUSED') {
-      this.state = 'PLAYING';
       this.ui.pauseScreen.classList.add('hidden');
-      this.lastFrameTime = performance.now();
-      this.audio.startMusic();
+      this._startCountdown(() => {
+        this.state = 'PLAYING';
+        this.lastFrameTime = performance.now();
+        this.audio.startMusic();
+      });
     }
   }
 
   returnToMenu() {
+    this._cancelCountdown();
     this.state = 'MENU';
     this.audio.stopMusic();
     this.player.reset();
     this.obstacles.reset();
     this.particles.clear();
-    this._drawSpeedLines(0);
+    this.swipeStreaks = [];
+    this._drawSpeedLines(0, 0.016);
+    if (this.ui.comboPill) this.ui.comboPill.classList.add('hidden');
     this.ui.hud.classList.add('hidden');
     this.ui.pauseScreen.classList.add('hidden');
     this.ui.gameOverScreen.classList.add('hidden');
@@ -512,10 +718,11 @@ class RailRushGame {
     this.player.crashed = true;
     this.audio.stopMusic();
     this.audio.playCrash();
+    this._vibrate([45, 30, 75]);
     this.particles.emitCrash(this.player.root.position.x, this.player.y + 1.0, 0);
     this._flashScreen('rgba(255, 45, 65, 0.52)');
     this._triggerShake(0.55, 0.72);
-    this._drawSpeedLines(0);
+    this._drawSpeedLines(0, 0.016);
 
     const finalScore = Math.floor(this.score);
     const isNewBest = finalScore > this.saveData.highScore;
@@ -833,10 +1040,21 @@ class RailRushGame {
       const names = ['LEFT', 'CENTER', 'RIGHT'];
       const activeNames = warnings.map((on, i) => (on ? names[i] : null)).filter(Boolean);
       if (activeNames.length > 0) {
-        this.ui.expressAlert.textContent = `⚡ EXPRESS TRAIN — ${activeNames.join(' & ')} LANE`;
+        this.ui.expressAlert.textContent = `⚡ EXPRESS — ${activeNames.join(' & ')}`;
         this.ui.expressAlert.classList.remove('hidden');
       } else {
         this.ui.expressAlert.classList.add('hidden');
+      }
+    }
+
+    // Live Near-Miss Combo Pill
+    if (this.ui.comboPill) {
+      if (this.nearMissCombo > 0 && this.nearMissComboTimer > 0) {
+        this.ui.comboPill.classList.remove('hidden');
+        this.ui.comboText.textContent = `🔥 COMBO x${this.nearMissCombo}`;
+        this.ui.comboFill.style.width = `${Math.min(100, (this.nearMissComboTimer / 3.8) * 100)}%`;
+      } else {
+        this.ui.comboPill.classList.add('hidden');
       }
     }
 
@@ -916,6 +1134,16 @@ class RailRushGame {
       this.distance += deltaDist;
       this.score += deltaDist * this.cfg.SCORE_PER_METER * this._getCurrentMultiplier();
 
+      // 500m Distance Milestones
+      if (this.distance >= this.nextMilestone) {
+        const mBonus = 250 * this._getCurrentMultiplier();
+        this.score += mBonus;
+        this.audio.playPowerup();
+        this._vibrate([15, 25, 15]);
+        this._showToast(`🏁 ${this.nextMilestone}m REACHED! +${mBonus}`, '#00f5d4');
+        this.nextMilestone += 500;
+      }
+
       this.world.update(dt, effectiveSpeed, this.player, this.distance);
       this.obstacles.update(
         dt,
@@ -956,26 +1184,30 @@ class RailRushGame {
       this._checkMissionProgress();
       this._updateHUD();
 
-      // Kinetic speed lines at high speed or Jetpack
-      const speedNorm = Math.max(0, (effectiveSpeed - 38) / 36);
-      this._drawSpeedLines(this.player.powerups.jetpack > 0 ? 1.0 : speedNorm);
+      // Kinetic speed lines & touch swipe streaks
+      const speedNorm = Math.max(0, (effectiveSpeed - 36) / 36);
+      this._drawSpeedLines(this.player.powerups.jetpack > 0 ? 1.0 : speedNorm, dt);
     } else if (this.state === 'GAMEOVER') {
       this.player.update(dt, 0, this.particles, this.elapsed);
       this.world.update(dt, 0, this.player, this.distance);
       this.particles.update(dt);
+      this._drawSpeedLines(0, dt);
     }
 
-    // Dynamic chase camera
-    const targetCamX = this.player.root.position.x * 0.62;
-    const targetCamY = this.player.powerups.jetpack > 0 ? this.player.y + 3.6 : 4.9 + this.player.y * 0.72;
-    const targetCamZ = this.player.powerups.jetpack > 0 ? 11.2 : 9.4;
+    // Dynamic chase camera with automatic Mobile Portrait FOV & framing adaptation
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const portraitFactor = aspect < 1 ? Math.min(1, (1 - aspect) / 0.55) : 0;
+
+    const targetCamX = this.player.root.position.x * (0.62 + portraitFactor * 0.12);
+    const targetCamY = this.player.powerups.jetpack > 0 ? this.player.y + 3.6 : 4.9 + this.player.y * 0.72 + portraitFactor * 0.55;
+    const targetCamZ = (this.player.powerups.jetpack > 0 ? 11.2 : 9.4) + portraitFactor * 2.1;
 
     this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetCamX, Math.min(1, dt * 8));
     this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, targetCamY, Math.min(1, dt * 6));
     this.camera.position.z = THREE.MathUtils.lerp(this.camera.position.z, targetCamZ, Math.min(1, dt * 5));
 
     const speedRatio = (this.speed - this.cfg.BASE_SPEED) / (this.cfg.MAX_SPEED - this.cfg.BASE_SPEED);
-    const desiredFov = 58 + speedRatio * 12 + (this.player.powerups.jetpack > 0 ? 7 : 0) + this.fovPunch;
+    const desiredFov = 58 + portraitFactor * 16 + speedRatio * 12 + (this.player.powerups.jetpack > 0 ? 7 : 0) + this.fovPunch;
     if (Math.abs(this.camera.fov - desiredFov) > 0.05) {
       this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, desiredFov, Math.min(1, dt * 6));
       this.camera.updateProjectionMatrix();
@@ -993,6 +1225,11 @@ class RailRushGame {
     this.camera.position.y += shakeY;
     this.camTarget.set(this.player.root.position.x * 0.45, this.player.y + 1.85, -10);
     this.camera.lookAt(this.camTarget);
+
+    // Cinematic subtle camera roll banking into lane switches
+    const targetBank = THREE.MathUtils.clamp((this.player.root.position.x - this.player.targetX) * 0.018, -0.055, 0.055);
+    this.camBank = THREE.MathUtils.lerp(this.camBank, targetBank, Math.min(1, dt * 10));
+    this.camera.rotation.z += this.camBank;
 
     this.renderer.render(this.scene, this.camera);
   }

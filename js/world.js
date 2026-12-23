@@ -8,10 +8,12 @@ class WorldEnvironment {
     this.tex = window.RailRush.Textures;
     this.segments = [];
     this.clouds = [];
+    this.lampConeMats = [];
     this.timeOfDay = 0;
 
     this._setupLightingAndSky();
     this._buildTrackSegments();
+    this._buildAtmosphericMotes();
     this._buildInspector();
   }
 
@@ -164,6 +166,17 @@ class WorldEnvironment {
     const steelMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.68, roughness: 0.32 });
     const wireMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
     const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
+    const lampConeMat = new THREE.MeshBasicMaterial({
+      color: 0xffeb99,
+      transparent: true,
+      opacity: 0.08,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    this.lampConeMats.push(lampConeMat);
+    const laneStudMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 });
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff2a55 });
     const waterTankMat = new THREE.MeshStandardMaterial({ color: 0x7c5338, roughness: 0.85 });
     const acUnitMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.4, roughness: 0.5 });
 
@@ -188,17 +201,39 @@ class WorldEnvironment {
         });
       });
 
-      // Raised embankments & concrete walls
+      // Subtle glowing cyan lane-divider guide studs (super clean lane readability on mobile & desktop)
+      const studGeo = new THREE.BoxGeometry(0.08, 0.03, 1.35);
+      [-1.5, 1.5].forEach((divX) => {
+        for (let sz = -segLen * 0.4; sz <= segLen * 0.4; sz += 10) {
+          const stud = new THREE.Mesh(studGeo, laneStudMat);
+          stud.position.set(divX, 0.02, sz);
+          seg.add(stud);
+        }
+      });
+
+      // Raised embankments, concrete walls & glowing streetlamps
       [-8.5, 8.5].forEach((sx) => {
+        const side = sx > 0 ? 1 : -1;
         const curb = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.55, segLen), sidewalkMat);
         curb.position.set(sx, 0.25, 0);
         curb.receiveShadow = true;
         seg.add(curb);
 
         const barrier = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.95, segLen), wallMat);
-        barrier.position.set(sx > 0 ? 5.9 : -5.9, 0.65, 0);
+        barrier.position.set(side * 5.9, 0.65, 0);
         barrier.receiveShadow = true;
         seg.add(barrier);
+
+        // Sleek urban streetlamp with soft volumetric light cone
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 6.2, 8), steelMat);
+        pole.position.set(side * 6.3, 3.3, segLen * 0.25);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 0.12), steelMat);
+        arm.position.set(side * 5.65, 6.3, segLen * 0.25);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), lampGlowMat);
+        bulb.position.set(side * 5.05, 6.18, segLen * 0.25);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(2.1, 5.8, 12, 1, true), lampConeMat);
+        cone.position.set(side * 5.05, 3.25, segLen * 0.25);
+        seg.add(pole, arm, bulb, cone);
       });
 
       // Overhead catenary gantry raised high (9.4m) so it never clutters roll-under gates
@@ -261,7 +296,7 @@ class WorldEnvironment {
           bldg.receiveShadow = true;
           seg.add(bldg);
 
-          // Rooftop water tower or AC penthouse
+          // Rooftop water tower or AC penthouse + tall building aviation beacon
           if ((i + b) % 2 === 0) {
             const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 2.2, 10), waterTankMat);
             tank.position.set(side * 12.2, bHeight + 1.4, bz);
@@ -270,6 +305,13 @@ class WorldEnvironment {
             const ac = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, 2.8), acUnitMat);
             ac.position.set(side * 12.5, bHeight + 0.6, bz);
             seg.add(ac);
+          }
+          if (bHeight >= 22) {
+            const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 3.2, 6), steelMat);
+            spire.position.set(side * 11.4, bHeight + 1.6, bz);
+            const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), beaconMat);
+            beacon.position.set(side * 11.4, bHeight + 3.25, bz);
+            seg.add(spire, beacon);
           }
 
           // Glowing Neon Billboard with real text!
@@ -300,6 +342,28 @@ class WorldEnvironment {
       this.scene.add(seg);
       this.segments.push(seg);
     }
+  }
+
+  _buildAtmosphericMotes() {
+    const count = 90;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 18;
+      positions[i * 3 + 1] = 0.8 + Math.random() * 11;
+      positions[i * 3 + 2] = 6 - Math.random() * 110;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this.moteMat = new THREE.PointsMaterial({
+      color: 0xe0f2fe,
+      size: 0.22,
+      transparent: true,
+      opacity: 0.52,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    this.motes = new THREE.Points(geo, this.moteMat);
+    this.scene.add(this.motes);
   }
 
   _buildInspector() {
@@ -377,7 +441,13 @@ class WorldEnvironment {
     this.hemiLight.intensity = THREE.MathUtils.lerp(a.hemiI, b.hemiI, t);
     this.sunOrb.material.color.copy(this.sunLight.color);
     this.sunHalo.material.color.copy(this.sunLight.color);
-    this.starMat.opacity = THREE.MathUtils.lerp(a.stars, b.stars, t);
+    const starAlpha = THREE.MathUtils.lerp(a.stars, b.stars, t);
+    this.starMat.opacity = starAlpha;
+    // Streetlamp volumetric cones glow brighter at sunset & neon night!
+    const coneAlpha = 0.05 + starAlpha * 0.2;
+    for (let i = 0; i < this.lampConeMats.length; i++) {
+      this.lampConeMats[i].opacity = coneAlpha;
+    }
   }
 
   update(dt, speed, player, distance) {
@@ -397,6 +467,21 @@ class WorldEnvironment {
       const cl = this.clouds[i];
       cl.mesh.position.x += cl.drift * dt;
       if (cl.mesh.position.x > 80) cl.mesh.position.x = -80;
+    }
+
+    // Drifting atmospheric depth motes
+    if (this.motes) {
+      const pos = this.motes.geometry.attributes.position.array;
+      for (let i = 0; i < pos.length; i += 3) {
+        pos[i + 2] += speed * 0.72 * dt;
+        pos[i + 1] += Math.sin(distance * 0.08 + i) * 0.35 * dt;
+        if (pos[i + 2] > 10) {
+          pos[i + 2] = -100 - Math.random() * 20;
+          pos[i] = (Math.random() - 0.5) * 18;
+          pos[i + 1] = 0.8 + Math.random() * 11;
+        }
+      }
+      this.motes.geometry.attributes.position.needsUpdate = true;
     }
 
     // Dynamic time-of-day cycling every ~1400m

@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <title>RAIL RUSH 3D — Endless Subway Runner</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -10,7 +14,7 @@
   <!-- 3D WebGL Canvas Container -->
   <div id="game-canvas-container"></div>
 
-  <!-- Kinetic Speed-Lines Overlay -->
+  <!-- Kinetic Speed-Lines & Touch Swipe Streak Overlay -->
   <canvas id="speed-lines-canvas"></canvas>
 
   <!-- Stumble Vignette & Impact Flash -->
@@ -19,36 +23,47 @@
 
   <!-- Always-Accessible Audio & Graphics Controls -->
   <div class="top-audio-bar">
-    <button id="btn-sound" class="icon-btn" title="Toggle Sound Effects">🔊</button>
-    <button id="btn-music" class="icon-btn" title="Toggle Music">🎵</button>
-    <button id="btn-quality" class="icon-btn" title="Toggle HD / Performance Graphics">HD</button>
+    <button id="btn-sound" class="icon-btn" title="Toggle Sound Effects" aria-label="Toggle Sound Effects">🔊</button>
+    <button id="btn-music" class="icon-btn" title="Toggle Music" aria-label="Toggle Music">🎵</button>
+    <button id="btn-quality" class="icon-btn" title="Toggle HD / Performance Graphics" aria-label="Toggle Graphics Quality">HD</button>
   </div>
 
   <!-- Floating Callout Toast -->
   <div id="callout-toast"></div>
 
+  <!-- 3-2-1 Resume / Revive Countdown -->
+  <div id="countdown-overlay" class="hidden">
+    <div id="countdown-num">3</div>
+  </div>
+
   <!-- In-Game HUD -->
   <div id="hud" class="hidden">
     <div class="hud-top-right">
-      <div class="hud-pill">
+      <div class="hud-pill score-pill">
         <span id="hud-mult" class="mult-badge">x1</span>
         <span id="hud-score" class="score-val">000000</span>
       </div>
-      <div class="hud-pill">
+      <div class="hud-pill coins-pill">
         <span>🪙</span>
         <span id="hud-coins" class="coins-val">0</span>
       </div>
-      <button id="btn-pause" class="icon-btn" title="Pause (Esc)">⏸</button>
+      <button id="btn-pause" class="icon-btn" title="Pause (Esc)" aria-label="Pause Game">⏸</button>
     </div>
 
     <!-- Sleek Single Express Alert Pill -->
     <div id="express-alert" class="express-alert hidden">⚡ EXPRESS INCOMING</div>
 
+    <!-- Live Near-Miss Combo Pill -->
+    <div id="combo-pill" class="combo-pill hidden">
+      <span id="combo-text">🔥 COMBO x2</span>
+      <div class="combo-track"><div id="combo-fill" class="combo-fill"></div></div>
+    </div>
+
     <div id="powerup-stack"></div>
 
     <!-- Bottom Left: Hoverboard + Live Telemetry -->
     <div class="hud-bottom-left">
-      <button id="btn-hoverboard" title="Activate Hoverboard (H / Double-Tap Space)">
+      <button id="btn-hoverboard" title="Activate Hoverboard (H / Double-Tap)">
         <span>🛹 BOARD</span>
         <span id="hud-board-count" class="board-count-pill">5</span>
       </button>
@@ -58,7 +73,7 @@
       </div>
     </div>
 
-    <!-- Bottom Right: Color-Coded Arcade Action Pad (Click/Touch + Keyboard Glow) -->
+    <!-- Bottom Right: Color-Coded Arcade Action Pad (Desktop Only — Hidden on Mobile/Touch) -->
     <div class="arcade-controls">
       <button id="ctrl-up" class="ctrl-btn ctrl-jump" title="Jump (↑ / W / Space)">
         <span class="ctrl-arrow">▲</span>
@@ -111,11 +126,15 @@
         <button id="btn-shop" class="btn-secondary">🛒 SHOP &amp; RUNNERS</button>
       </div>
 
-      <div class="controls-hint">
+      <div class="controls-hint desktop-hint">
         <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> Switch Lanes &nbsp;•&nbsp;
         <kbd>↑</kbd> / <kbd>W</kbd> / <kbd>Space</kbd> Jump<br />
         <kbd>↓</kbd> / <kbd>S</kbd> Slide &amp; Fast-Fall &nbsp;•&nbsp;
         <kbd>H</kbd> or Double-Tap <kbd>Space</kbd> Hoverboard
+      </div>
+      <div class="controls-hint mobile-hint">
+        <strong>Swipe ◀ ▶</strong> Switch Lanes &nbsp;•&nbsp; <strong>Swipe ▲</strong> Jump<br />
+        <strong>Swipe ▼</strong> Slide / Slam &nbsp;•&nbsp; <strong>Double-Tap</strong> Hoverboard
       </div>
     </div>
   </div>
@@ -125,6 +144,18 @@
     <div class="panel">
       <h2 class="logo-title" style="font-size:36px;">PAUSED</h2>
       <div class="logo-sub">Catch Your Breath</div>
+
+      <div class="mission-card pause-mission-card">
+        <div style="flex:1;">
+          <div class="stat-label" style="color:#00f5d4;">Current Mission</div>
+          <div id="pause-mission-text" style="font-weight:700;margin-top:2px;">Collect 50 coins in one run</div>
+          <div class="mission-progress-track">
+            <div id="pause-mission-fill" class="mission-progress-fill"></div>
+          </div>
+        </div>
+        <span id="pause-mission-pct" class="mult-badge">0%</span>
+      </div>
+
       <button id="btn-resume" class="btn-primary">▶ RESUME</button>
       <div class="btn-secondary-row">
         <button id="btn-restart-pause" class="btn-secondary">↻ RESTART</button>

@@ -303,36 +303,39 @@ class WorldEnvironment {
   }
 
   _buildInspector() {
+    // Sculpted rounded Inspector & Guard Dog
     this.chaserGroup = new THREE.Group();
-    const uniformBlue = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.55 });
-    const darkPants = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 });
-    const skin = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.58 });
-    const badgeGold = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.8, roughness: 0.2 });
+    const uniformBlue = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.48 });
+    const darkPants = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.68 });
+    const skin = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.55 });
+    const badgeGold = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.85, roughness: 0.2 });
 
     this.inspector = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.78, 0.44), uniformBlue);
-    body.position.y = 1.05;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.78, 14), uniformBlue);
+    body.scale.set(1.1, 1, 0.78);
+    body.position.y = 1.06;
     body.castShadow = true;
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), skin);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), skin);
     head.position.y = 1.66;
-    const hat = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.18, 0.5), uniformBlue);
-    hat.position.y = 1.9;
-    const badge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.06), badgeGold);
-    badge.position.set(0.16, 1.18, -0.23);
+    const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.24, 0.16, 14), uniformBlue);
+    hat.position.y = 1.88;
+    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), badgeGold);
+    badge.position.set(0.16, 1.2, -0.26);
 
-    this.inspLegL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.65, 0.24), darkPants);
+    this.inspLegL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.64, 12), darkPants);
     this.inspLegL.position.set(-0.18, 0.35, 0);
-    this.inspLegR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.65, 0.24), darkPants);
+    this.inspLegR = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.64, 12), darkPants);
     this.inspLegR.position.set(0.18, 0.35, 0);
 
     this.inspector.add(body, head, hat, badge, this.inspLegL, this.inspLegR);
 
     this.dog = new THREE.Group();
-    const dogFur = new THREE.MeshStandardMaterial({ color: 0x8d5524, roughness: 0.8 });
-    const dogBody = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.72), dogFur);
+    const dogFur = new THREE.MeshStandardMaterial({ color: 0x9c6644, roughness: 0.75 });
+    const dogBody = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.68, 12), dogFur);
+    dogBody.rotation.x = Math.PI / 2;
     dogBody.position.y = 0.42;
-    const dogHead = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.3, 0.34), dogFur);
-    dogHead.position.set(0, 0.62, -0.4);
+    const dogHead = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 10), dogFur);
+    dogHead.position.set(0, 0.6, -0.38);
     this.dog.add(dogBody, dogHead);
     this.dog.position.set(0.95, 0, -0.4);
 

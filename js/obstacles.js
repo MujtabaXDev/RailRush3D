@@ -1,4 +1,4 @@
-// Rail Rush 3D — Detailed 3D Trains, Smart Setpiece Spawner, Swept Roof Physics & Express Telegraphing
+// Rail Rush 3D — Sculpted 3D Trains, Bespoke 3D Power-Ups, Unmistakable Barriers & Bug-Free Roof Physics
 window.RailRush = window.RailRush || {};
 
 class ObstacleManager {
@@ -20,35 +20,45 @@ class ObstacleManager {
     this.palettes = ['blue', 'red', 'green', 'yellow', 'purple'];
     this.trainMaterials = {};
     this.palettes.forEach((p) => {
-      const sideMat = new THREE.MeshStandardMaterial({ map: this.tex.getTrainSide(p), roughness: 0.34, metalness: 0.36 });
-      const frontMat = new THREE.MeshStandardMaterial({ map: this.tex.getTrainFront(p), roughness: 0.3, metalness: 0.38 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.45, metalness: 0.45 });
+      const sideMat = new THREE.MeshStandardMaterial({ map: this.tex.getTrainSide(p), roughness: 0.3, metalness: 0.38 });
+      const frontMat = new THREE.MeshStandardMaterial({ map: this.tex.getTrainFront(p), roughness: 0.28, metalness: 0.4 });
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4, metalness: 0.48 });
       const bottomMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
       this.trainMaterials[p] = [sideMat, sideMat, roofMat, bottomMat, frontMat, frontMat];
     });
 
-    this.rampMat = new THREE.MeshStandardMaterial({ map: this.tex.getRampTexture(), roughness: 0.45, metalness: 0.25 });
-    this.barrierJumpMat = new THREE.MeshStandardMaterial({ map: this.tex.getBarrierStripe('jump'), emissive: 0x00ff88, emissiveIntensity: 0.16, roughness: 0.32, metalness: 0.15 });
-    this.barrierRollMat = new THREE.MeshStandardMaterial({ map: this.tex.getBarrierStripe('roll'), emissive: 0xff9f1c, emissiveIntensity: 0.2, roughness: 0.3, metalness: 0.15 });
-    this.barrierSolidMat = new THREE.MeshStandardMaterial({ map: this.tex.getBarrierStripe('solid'), emissive: 0xef233c, emissiveIntensity: 0.12, roughness: 0.4, metalness: 0.2 });
+    this.rampMat = new THREE.MeshStandardMaterial({ map: this.tex.getRampTexture(), roughness: 0.4, metalness: 0.28 });
+    this.barrierJumpMat = new THREE.MeshStandardMaterial({ map: this.tex.getBarrierStripe('jump'), emissive: 0x00ff88, emissiveIntensity: 0.18, roughness: 0.3, metalness: 0.15 });
+    this.barrierRollMat = new THREE.MeshStandardMaterial({ map: this.tex.getBarrierStripe('roll'), emissive: 0xff9f1c, emissiveIntensity: 0.22, roughness: 0.28, metalness: 0.15 });
+    this.barrierSolidMat = new THREE.MeshStandardMaterial({ map: this.tex.getBarrierStripe('solid'), emissive: 0xef233c, emissiveIntensity: 0.14, roughness: 0.38, metalness: 0.2 });
     this.jumpGlowMat = new THREE.MeshBasicMaterial({ color: 0x00ff88 });
     this.rollGlowMat = new THREE.MeshBasicMaterial({ color: 0xffbe0b });
-    this.rollFloorMat = new THREE.MeshBasicMaterial({ color: 0xff9f1c, transparent: true, opacity: 0.34, depthWrite: false });
+    this.rollFloorMat = new THREE.MeshBasicMaterial({ color: 0xff9f1c, transparent: true, opacity: 0.36, depthWrite: false });
     this.solidBeaconMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
-    this.metalPostMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.28 });
-    this.acMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, roughness: 0.4 });
+    this.metalPostMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.74, roughness: 0.26 });
+    this.wheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.25 });
+    this.acMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.55, roughness: 0.35 });
     this.headlightMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb });
     this.taillightMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
 
-    this.coinGeo = new THREE.CylinderGeometry(0.43, 0.43, 0.12, 18);
+    // Sculpted beveled gold coin with inner rim
+    this.coinGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.13, 20);
     this.coinGeo.rotateZ(Math.PI / 2);
     this.coinGeo.rotateY(Math.PI / 2);
     this.coinMat = new THREE.MeshStandardMaterial({
       color: 0xffd700,
-      emissive: 0xff9f00,
-      emissiveIntensity: 0.38,
-      metalness: 0.88,
-      roughness: 0.14
+      emissive: 0xffa500,
+      emissiveIntensity: 0.42,
+      metalness: 0.9,
+      roughness: 0.12
+    });
+    this.coinRimGeo = new THREE.TorusGeometry(0.32, 0.045, 8, 18);
+    this.coinRimMat = new THREE.MeshStandardMaterial({
+      color: 0xfff3b0,
+      emissive: 0xffbe0b,
+      emissiveIntensity: 0.5,
+      metalness: 0.85,
+      roughness: 0.15
     });
   }
 
@@ -59,7 +69,7 @@ class ObstacleManager {
     this.obstacles = [];
     this.coins = [];
     this.powerups = [];
-    this.nextSpawnZ = -42;
+    this.nextSpawnZ = -44;
     this.spawnCount = 0;
   }
 
@@ -69,41 +79,58 @@ class ObstacleManager {
     const w = this.cfg.TRAIN_WIDTH;
     const group = new THREE.Group();
 
-    // Main sculpted car body
-    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, length), this.trainMaterials[palette]);
-    body.position.y = h / 2 + 0.15;
+    // Sculpted main car body
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h - 0.12, length), this.trainMaterials[palette]);
+    body.position.y = (h - 0.12) / 2 + 0.18;
     body.castShadow = true;
     body.receiveShadow = true;
     group.add(body);
 
-    // Beveled roof crown + AC units (purely decorative low profile so player runs smoothly across!)
-    const roofCap = new THREE.Mesh(new THREE.BoxGeometry(w * 0.86, 0.12, length * 0.96), this.acMat);
-    roofCap.position.y = h + 0.2;
+    // Beveled aerodynamic roof deck + low-profile AC pods
+    const roofCap = new THREE.Mesh(new THREE.BoxGeometry(w * 0.84, 0.16, length * 0.97), this.acMat);
+    roofCap.position.y = h + 0.08;
+    roofCap.receiveShadow = true;
     group.add(roofCap);
 
-    // Subtle recessed roof vents
     [-length * 0.28, length * 0.28].forEach((rz) => {
-      const vent = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 1.8), this.metalPostMat);
-      vent.position.set(0, h + 0.25, rz);
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 1.8), this.metalPostMat);
+      vent.position.set(0, h + 0.15, rz);
       group.add(vent);
     });
 
-    // Undercarriage bogie + front cowcatcher bumper
-    const bogie = new THREE.Mesh(new THREE.BoxGeometry(w * 0.86, 0.36, length * 0.92), this.metalPostMat);
-    bogie.position.y = 0.18;
+    // Undercarriage chassis + 3D steel bogie wheels along both sides
+    const bogie = new THREE.Mesh(new THREE.BoxGeometry(w * 0.84, 0.3, length * 0.92), this.metalPostMat);
+    bogie.position.y = 0.2;
     group.add(bogie);
 
-    const bumper = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.32, 0.28), this.metalPostMat);
-    bumper.position.set(0, 0.34, length / 2 + 0.1);
+    const wheelGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.14, 14);
+    wheelGeo.rotateZ(Math.PI / 2);
+    [-length * 0.34, length * 0.34].forEach((wz) => {
+      [-w * 0.44, w * 0.44].forEach((wx) => {
+        const wheel = new THREE.Mesh(wheelGeo, this.wheelMat);
+        wheel.position.set(wx, 0.28, wz);
+        group.add(wheel);
+      });
+    });
+
+    // Front cowcatcher bumper + side cab mirrors
+    const bumper = new THREE.Mesh(new THREE.BoxGeometry(w * 0.98, 0.3, 0.32), this.metalPostMat);
+    bumper.position.set(0, 0.32, length / 2 + 0.12);
     group.add(bumper);
 
-    // 3D Headlight lenses (front +Z) & red tail lights (back -Z)
-    [-0.78, 0.78].forEach((lx) => {
-      const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.08, 12), this.headlightMat);
+    [-w * 0.54, w * 0.54].forEach((mx) => {
+      const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.14), this.metalPostMat);
+      mirror.position.set(mx, 1.85, length / 2 - 0.3);
+      group.add(mirror);
+    });
+
+    // 3D Headlight lenses & red tail lights
+    [-0.76, 0.76].forEach((lx) => {
+      const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.09, 14), this.headlightMat);
       hl.rotation.x = Math.PI / 2;
-      hl.position.set(lx, 1.05, length / 2 + 0.04);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.08), this.taillightMat);
-      tl.position.set(lx, 1.05, -length / 2 - 0.03);
+      hl.position.set(lx, 0.98, length / 2 + 0.04);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.08), this.taillightMat);
+      tl.position.set(lx, 0.98, -length / 2 - 0.03);
       group.add(hl, tl);
     });
 
@@ -112,24 +139,25 @@ class ObstacleManager {
       const beamMat = new THREE.MeshBasicMaterial({
         color: 0xfff3b0,
         transparent: true,
-        opacity: 0.26,
+        opacity: 0.28,
         depthWrite: false
       });
-      [-0.78, 0.78].forEach((bx) => {
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(1.05, 8.0, 12, 1, true), beamMat);
+      [-0.76, 0.76].forEach((bx) => {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(1.05, 8.2, 12, 1, true), beamMat);
         cone.rotation.x = -Math.PI / 2;
-        cone.position.set(bx, 1.05, length / 2 + 4.0);
+        cone.position.set(bx, 0.98, length / 2 + 4.1);
         group.add(cone);
       });
     }
 
     // Climbable glowing chevron ramp
-    const rampLen = hasRamp ? 6.4 : 0;
+    const roofSurfaceY = h + 0.16;
+    const rampLen = hasRamp ? 6.6 : 0;
     if (hasRamp) {
-      const rampSlope = Math.atan2(h + 0.2, rampLen);
-      const hyp = Math.hypot(h + 0.2, rampLen);
-      const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(w * 0.94, 0.22, hyp), this.rampMat);
-      rampMesh.position.set(0, (h + 0.2) / 2, length / 2 + rampLen / 2);
+      const rampSlope = Math.atan2(roofSurfaceY, rampLen);
+      const hyp = Math.hypot(roofSurfaceY, rampLen);
+      const rampMesh = new THREE.Mesh(new THREE.BoxGeometry(w * 0.94, 0.2, hyp), this.rampMat);
+      rampMesh.position.set(0, roofSurfaceY / 2, length / 2 + rampLen / 2);
       rampMesh.rotation.x = rampSlope;
       rampMesh.receiveShadow = true;
       group.add(rampMesh);
@@ -145,7 +173,7 @@ class ObstacleManager {
       x: this.cfg.LANES[lane],
       z,
       halfW: w / 2,
-      height: h + 0.22,
+      height: roofSurfaceY,
       halfD: length / 2,
       rampLen,
       speed: isMoving ? 11 : 0,
@@ -159,35 +187,34 @@ class ObstacleManager {
     const w = 2.68;
 
     if (variant === 'low') {
-      // LOW NEON GREEN HURDLE — unmistakably low to the ground with ▲ JUMP ▲ signage
+      // LOW NEON GREEN HURDLE — unmistakably low with ▲ JUMP ▲ signage
       const plank = new THREE.Mesh(new THREE.BoxGeometry(w, 0.72, 0.26), this.barrierJumpMat);
-      plank.position.y = 0.56;
+      plank.position.y = 0.54;
       plank.castShadow = true;
       const topStrip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.08, 0.3), this.jumpGlowMat);
-      topStrip.position.y = 0.95;
-      const postL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.96, 0.22), this.metalPostMat);
-      postL.position.set(-1.18, 0.48, 0);
+      topStrip.position.y = 0.92;
+      const postL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.94, 0.22), this.metalPostMat);
+      postL.position.set(-1.18, 0.47, 0);
       const postR = postL.clone();
       postR.position.x = 1.18;
       group.add(plank, topStrip, postL, postR);
     } else if (variant === 'high') {
-      // TALL AMBER/MAGENTA OVERHEAD ARCHWAY — huge open glowing gap below + ▼ SLIDE ▼ sign!
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 1.05, 0.34), this.barrierRollMat);
-      beam.position.y = 1.92;
+      // TALL AMBER/MAGENTA OVERHEAD ARCHWAY — huge open glowing tunnel below + ▼ SLIDE ▼ sign!
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 1.04, 0.34), this.barrierRollMat);
+      beam.position.y = 1.98;
       beam.castShadow = true;
       const underGlow = new THREE.Mesh(new THREE.BoxGeometry(w, 0.07, 0.36), this.rollGlowMat);
-      underGlow.position.y = 1.37;
-      const postL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.55, 0.26), this.metalPostMat);
-      postL.position.set(-1.28, 1.27, 0);
+      underGlow.position.y = 1.43;
+      const postL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.62, 0.26), this.metalPostMat);
+      postL.position.set(-1.28, 1.31, 0);
       const postR = postL.clone();
       postR.position.x = 1.28;
-      // Glowing slide floor mat under the open gap so players immediately see the tunnel!
-      const floorMat = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.3, 2.8), this.rollFloorMat);
+      const floorMat = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.3, 2.9), this.rollFloorMat);
       floorMat.rotation.x = -Math.PI / 2;
       floorMat.position.y = 0.05;
       group.add(beam, underGlow, postL, postR, floorMat);
     } else {
-      // SOLID CRIMSON BLOCKED WALL — full ground-to-top wall with red warning beacons
+      // SOLID CRIMSON BLOCKED WALL
       const p1 = new THREE.Mesh(new THREE.BoxGeometry(w, 0.95, 0.3), this.barrierSolidMat);
       p1.position.y = 0.6;
       const p2 = new THREE.Mesh(new THREE.BoxGeometry(w, 0.95, 0.3), this.barrierSolidMat);
@@ -196,7 +223,7 @@ class ObstacleManager {
       postL.position.set(-1.24, 1.16, 0);
       const postR = postL.clone();
       postR.position.x = 1.24;
-      const beaconL = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), this.solidBeaconMat);
+      const beaconL = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), this.solidBeaconMat);
       beaconL.position.set(-1.24, 2.4, 0);
       const beaconR = beaconL.clone();
       beaconR.position.x = 1.24;
@@ -213,8 +240,8 @@ class ObstacleManager {
       x: this.cfg.LANES[lane],
       z,
       halfW: w / 2,
-      minY: variant === 'high' ? 1.32 : 0,
-      height: variant === 'low' ? 0.98 : 2.38,
+      minY: variant === 'high' ? 1.38 : 0,
+      height: variant === 'low' ? 0.96 : 2.38,
       halfD: 0.34,
       rampLen: 0,
       speed: 0,
@@ -223,10 +250,13 @@ class ObstacleManager {
   }
 
   _spawnCoin(x, y, z) {
-    const mesh = new THREE.Mesh(this.coinGeo, this.coinMat);
-    mesh.position.set(x, y, z);
-    this.scene.add(mesh);
-    this.coins.push({ mesh, baseY: y, phase: z * 0.25 });
+    const group = new THREE.Group();
+    const disk = new THREE.Mesh(this.coinGeo, this.coinMat);
+    const rim = new THREE.Mesh(this.coinRimGeo, this.coinRimMat);
+    group.add(disk, rim);
+    group.position.set(x, y, z);
+    this.scene.add(group);
+    this.coins.push({ mesh: group, baseY: y, phase: z * 0.25 });
   }
 
   spawnCoinLine(lane, startZ, count, y = 1.0, spacing = 2.6, arc = false) {
@@ -249,11 +279,14 @@ class ObstacleManager {
     }
   }
 
-  _spawnPowerup(lane, z, y = 1.25) {
+  // Bespoke 3D models for every power-up!
+  _spawnPowerup(lane, z, y = 1.35) {
     const types = ['jetpack', 'magnet', 'sneakers', 'multiplier', 'mystery'];
     const type = types[Math.floor(Math.random() * types.length)];
+    const group = new THREE.Group();
+
     const colors = {
-      jetpack: 0xff5500,
+      jetpack: 0xff6b00,
       magnet: 0xff007f,
       sneakers: 0x00ff88,
       multiplier: 0x3a86ff,
@@ -261,31 +294,63 @@ class ObstacleManager {
     };
     const col = colors[type];
 
-    const group = new THREE.Group();
-    const coreMat = new THREE.MeshStandardMaterial({
-      color: col,
-      emissive: col,
-      emissiveIntensity: 0.72,
-      roughness: 0.18,
-      metalness: 0.5
-    });
+    if (type === 'jetpack') {
+      const chrome = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.18 });
+      const orange = new THREE.MeshStandardMaterial({ color: 0xff6b00, emissive: 0xff5500, emissiveIntensity: 0.45 });
+      [-0.2, 0.2].forEach((tx) => {
+        const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.72, 14), chrome);
+        tank.position.x = tx;
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), orange);
+        cap.position.set(tx, 0.36, 0);
+        const nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.24, 10), orange);
+        nozzle.rotation.x = Math.PI;
+        nozzle.position.set(tx, -0.46, 0);
+        group.add(tank, cap, nozzle);
+      });
+    } else if (type === 'magnet') {
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xff0055, emissive: 0xff0055, emissiveIntensity: 0.5, metalness: 0.4, roughness: 0.25 });
+      const tipMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.15 });
+      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.12, 10, 20, Math.PI), redMat);
+      arc.rotation.z = Math.PI;
+      const tipL = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.24, 12), tipMat);
+      tipL.position.set(-0.36, 0.12, 0);
+      const tipR = tipL.clone();
+      tipR.position.x = 0.36;
+      group.add(arc, tipL, tipR);
+    } else if (type === 'sneakers') {
+      const greenMat = new THREE.MeshStandardMaterial({ color: 0x00ff88, emissive: 0x00ff88, emissiveIntensity: 0.55, roughness: 0.25 });
+      const soleMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.76), greenMat);
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.82), soleMat);
+      sole.position.y = -0.2;
+      group.add(body, sole);
+    } else if (type === 'multiplier') {
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x3a86ff, emissiveIntensity: 0.7, metalness: 0.6, roughness: 0.2 });
+      const star1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), goldMat);
+      const star2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), goldMat);
+      star2.rotation.y = Math.PI / 4;
+      group.add(star1, star2);
+    } else {
+      // Mystery gift box
+      const boxMat = new THREE.MeshStandardMaterial({ color: 0x7c3aed, emissive: 0x6d28d9, emissiveIntensity: 0.45, roughness: 0.25 });
+      const ribMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffbe0b, emissiveIntensity: 0.5, metalness: 0.8 });
+      const crate = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.78, 0.78), boxMat);
+      const rib1 = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.18, 0.82), ribMat);
+      const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.82, 0.82), ribMat);
+      group.add(crate, rib1, rib2);
+    }
 
-    const core = new THREE.Mesh(
-      type === 'mystery' ? new THREE.BoxGeometry(0.95, 0.95, 0.95) : new THREE.OctahedronGeometry(0.64, 0),
-      coreMat
-    );
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.88, 0.06, 8, 22),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })
+      new THREE.TorusGeometry(0.82, 0.055, 8, 24),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 })
     );
-    group.add(core, ring);
+    group.add(ring);
     group.position.set(this.cfg.LANES[lane], y, z);
     this.scene.add(group);
 
     this.powerups.push({ type, mesh: group, ring, baseY: y });
   }
 
-  // Returns boolean array [lane0, lane1, lane2] for Express trains approaching soon!
   getIncomingExpressLanes() {
     const warnings = [false, false, false];
     for (let i = 0; i < this.obstacles.length; i++) {
@@ -297,7 +362,6 @@ class ObstacleManager {
     return warnings;
   }
 
-  // --- 9 Handcrafted, Guaranteed-Fair Subway Surfers Setpieces ---
   _spawnWave(z, speed) {
     this.spawnCount++;
     const difficulty = Math.min(1, (speed - this.cfg.BASE_SPEED) / (this.cfg.MAX_SPEED - this.cfg.BASE_SPEED));
@@ -310,24 +374,22 @@ class ObstacleManager {
     }
 
     let waveDepth = 28;
-    let powerupSpot = { lane: lanes[2], z: z - 12, y: 1.25 };
+    let powerupSpot = { lane: lanes[2], z: z - 12, y: 1.35 };
+    const roofCoinY = this.cfg.TRAIN_HEIGHT + 1.15;
 
     if (pattern === 0) {
-      // Classic Ramp + Stationary Train + Coin Dash
       this._createTrain(lanes[0], z - 8, 14, false, true);
-      this.spawnCoinLine(lanes[0], z - 1, 6, this.cfg.TRAIN_HEIGHT + 1.2, 2.5, false);
+      this.spawnCoinLine(lanes[0], z - 1, 6, roofCoinY, 2.5, false);
       this._createTrain(lanes[1], z - 12, 14, false, false);
       this.spawnCoinLine(lanes[2], z, 7, 1.0, 2.5, false);
       waveDepth = 30;
     } else if (pattern === 1) {
-      // Oncoming Express + Jump/Roll adjacent lane
       this._createTrain(lanes[0], z - 26, 16, this.spawnCount > 4, false);
       this._createBarrier(lanes[1], z - 4, Math.random() > 0.5 ? 'low' : 'high');
       this.spawnCoinLine(lanes[1], z + 2, 5, 1.0, 2.4, true);
       this.spawnCoinLine(lanes[2], z - 2, 6, 1.0, 2.5, false);
       waveDepth = 38;
     } else if (pattern === 2) {
-      // Triple-Lane Rhythmic Barrier Gate (every lane passable via jump or roll!)
       this._createBarrier(0, z, 'low');
       this._createBarrier(1, z, 'high');
       this._createBarrier(2, z, 'low');
@@ -335,54 +397,48 @@ class ObstacleManager {
       this.spawnCoinLine(1, z + 4, 5, 0.72, 2.4, false);
       waveDepth = 24;
     } else if (pattern === 3) {
-      // Double-Train Canyon + Rooftop Coins
       this._createTrain(lanes[0], z - 10, 18, false, false);
       this._createTrain(lanes[1], z - 10, 18, false, true);
-      this.spawnCoinLine(lanes[1], z - 2, 7, this.cfg.TRAIN_HEIGHT + 1.2, 2.4, false);
+      this.spawnCoinLine(lanes[1], z - 2, 7, roofCoinY, 2.4, false);
       this._createBarrier(lanes[2], z - 12, 'low');
       this.spawnCoinLine(lanes[2], z - 6, 5, 1.0, 2.4, true);
       waveDepth = 34;
     } else if (pattern === 4) {
-      // S-Curve Barrier Slalom
       this._createBarrier(lanes[0], z, 'tall');
       this._createBarrier(lanes[1], z - 9, 'high');
       this._createBarrier(lanes[2], z - 18, 'low');
       this.spawnCoinLine(lanes[1], z + 2, 6, 0.85, 2.6, false);
       waveDepth = 30;
     } else if (pattern === 5) {
-      // Rooftop Parkour Chain (jump roof-to-roof with rooftop power-up!)
       this._createTrain(lanes[0], z - 8, 12, false, true);
       this._createTrain(lanes[0], z - 25, 12, false, false);
-      this.spawnCoinLine(lanes[0], z - 2, 11, this.cfg.TRAIN_HEIGHT + 1.2, 2.6, false);
+      this.spawnCoinLine(lanes[0], z - 2, 11, roofCoinY, 2.6, false);
       this._createBarrier(lanes[1], z - 12, 'tall');
       this.spawnCoinLine(lanes[2], z - 4, 6, 1.0, 2.6, false);
-      powerupSpot = { lane: lanes[0], z: z - 24, y: this.cfg.TRAIN_HEIGHT + 1.35 };
+      powerupSpot = { lane: lanes[0], z: z - 24, y: roofCoinY + 0.25 };
       waveDepth = 40;
     } else if (pattern === 6) {
-      // Twin Express Flank (center lane guaranteed open!)
       this._createTrain(0, z - 16, 15, difficulty > 0.2, false);
       this._createTrain(2, z - 24, 15, false, false);
       this._createBarrier(1, z - 6, 'high');
       this.spawnCoinLine(1, z, 8, 0.8, 2.5, false);
-      powerupSpot = { lane: 1, z: z - 16, y: 1.25 };
+      powerupSpot = { lane: 1, z: z - 16, y: 1.35 };
       waveDepth = 36;
     } else if (pattern === 7) {
-      // Rhythmic Underpass Sprint (Jump -> Roll -> Jump in center!)
       this._createBarrier(1, z, 'low');
       this._createBarrier(1, z - 11, 'high');
       this._createBarrier(1, z - 22, 'low');
       this.spawnCoinLine(1, z + 4, 5, 1.0, 2.2, true);
       this._createTrain(0, z - 12, 16, false, true);
-      this.spawnCoinLine(0, z - 5, 6, this.cfg.TRAIN_HEIGHT + 1.2, 2.4, false);
+      this.spawnCoinLine(0, z - 5, 6, roofCoinY, 2.4, false);
       this._createBarrier(2, z - 14, 'tall');
       waveDepth = 34;
     } else {
-      // Dual-Ramp Choice (2 climbable trains + 1 express lane)
       this._createTrain(0, z - 10, 14, false, true);
       this._createTrain(2, z - 10, 14, false, true);
       this._createTrain(1, z - 26, 15, difficulty > 0.3, false);
-      this.spawnCoinLine(0, z - 3, 6, this.cfg.TRAIN_HEIGHT + 1.2, 2.5, false);
-      this.spawnCoinLine(2, z - 3, 6, this.cfg.TRAIN_HEIGHT + 1.2, 2.5, false);
+      this.spawnCoinLine(0, z - 3, 6, roofCoinY, 2.5, false);
+      this.spawnCoinLine(2, z - 3, 6, roofCoinY, 2.5, false);
       waveDepth = 36;
     }
 
@@ -435,15 +491,13 @@ class ObstacleManager {
       const zFront = o.z + o.halfD;
       const zBack = o.z - o.halfD;
       const zRampFront = zFront + o.rampLen;
-      const lateralOverlap = Math.abs(pCol.x - o.x) < (o.halfW + pCol.halfW - 0.12);
+      const lateralOverlap = Math.abs(pCol.x - o.x) < (o.halfW + pCol.halfW - 0.14);
 
-      // 1. Train Ramp climb check
-      if (o.rampLen > 0 && lateralOverlap && pCol.z <= zRampFront && pCol.z >= zFront) {
+      // 1. Climbable train ramp (extended slightly into train front seam so ramp-to-roof NEVER crashes!)
+      if (o.rampLen > 0 && lateralOverlap && pCol.z <= zRampFront + 0.3 && pCol.z >= zFront - 0.75) {
         const rampProgress = THREE.MathUtils.clamp((zRampFront - pCol.z) / o.rampLen, 0, 1);
         const rampY = rampProgress * o.height;
-        if (pCol.y >= rampY - 0.85 || pCol.prevY >= rampY - 0.85) {
-          supportGroundY = Math.max(supportGroundY, rampY);
-        }
+        supportGroundY = Math.max(supportGroundY, rampY);
         continue;
       }
 
@@ -451,13 +505,14 @@ class ObstacleManager {
       const zOverlap = pCol.z - pCol.halfD < zFront && pCol.z + pCol.halfD > zBack;
       if (zOverlap && lateralOverlap) {
         if (o.type === 'train') {
-          // Continuous swept roof landing check (prevents fast-fall tunneling!)
-          const onOrLandingOnRoof = (pCol.y >= o.height - 0.65 || pCol.prevY >= o.height - 0.45) && player.vy <= 5;
-          if (onOrLandingOnRoof) {
+          // FIXED BUG: Being on, jumping off, or landing onto a train roof NEVER crashes regardless of vy!
+          const isAboveOrOnRoof = pCol.y >= o.height - 0.85 || pCol.prevY >= o.height - 0.65;
+          if (isAboveOrOnRoof) {
             supportGroundY = Math.max(supportGroundY, o.height);
           } else if (player.invulnTimer <= 0) {
-            const hittingFront = pCol.z > zFront - 1.15;
-            if (!hittingFront && Math.abs(pCol.x - o.x) > o.halfW - 0.28) {
+            // Side-clip stumble vs head-on crash
+            const hittingFront = pCol.z > zFront - 1.1;
+            if (!hittingFront && Math.abs(pCol.x - o.x) > o.halfW - 0.32) {
               callbacks.onStumble(o);
             } else {
               callbacks.onCrash(o);
@@ -466,7 +521,7 @@ class ObstacleManager {
         } else {
           const pTop = pCol.y + pCol.height;
           const pBottom = pCol.y;
-          const hitY = pBottom < o.height - 0.15 && pTop > (o.minY || 0) + 0.12;
+          const hitY = pBottom < o.height - 0.14 && pTop > (o.minY || 0) + 0.12;
           if (hitY && player.invulnTimer <= 0) {
             callbacks.onCrash(o);
           }
@@ -500,7 +555,7 @@ class ObstacleManager {
       const dx = c.mesh.position.x - pCol.x;
       const dy = c.mesh.position.y - (pCol.y + 0.95);
       const dz = c.mesh.position.z - pCol.z;
-      if (dx * dx + dy * dy + dz * dz < 1.5) {
+      if (dx * dx + dy * dy + dz * dz < 1.55) {
         callbacks.onCoin(c.mesh.position.x, c.mesh.position.y, c.mesh.position.z);
         this.scene.remove(c.mesh);
         this.coins.splice(i, 1);
@@ -517,14 +572,14 @@ class ObstacleManager {
     for (let i = this.powerups.length - 1; i >= 0; i--) {
       const p = this.powerups[i];
       p.mesh.position.z += speed * dt;
-      p.mesh.rotation.y = time * 3.2;
-      p.ring.rotation.x = time * 4.5;
+      p.mesh.rotation.y = time * 3.0;
+      p.ring.rotation.x = time * 4.2;
       p.mesh.position.y = p.baseY + Math.sin(time * 5) * 0.2;
 
       const dx = p.mesh.position.x - pCol.x;
       const dy = p.mesh.position.y - (pCol.y + 1.0);
       const dz = p.mesh.position.z - pCol.z;
-      if (dx * dx + dy * dy + dz * dz < 2.15) {
+      if (dx * dx + dy * dy + dz * dz < 2.2) {
         callbacks.onPowerup(p.type, p.mesh.position.x, p.mesh.position.y, p.mesh.position.z);
         this.scene.remove(p.mesh);
         this.powerups.splice(i, 1);

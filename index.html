@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RAIL RUSH 3D — Endless Subway Runner</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 3D WebGL Canvas Container -->
+  <div id="game-canvas-container"></div>
+
+  <!-- Kinetic Speed-Lines Overlay -->
+  <canvas id="speed-lines-canvas"></canvas>
+
+  <!-- Stumble Vignette & Impact Flash -->
+  <div id="stumble-vignette"></div>
+  <div id="impact-flash"></div>
+
+  <!-- Always-Accessible Audio & Graphics Controls -->
+  <div class="top-audio-bar">
+    <button id="btn-sound" class="icon-btn" title="Toggle Sound Effects">🔊</button>
+    <button id="btn-music" class="icon-btn" title="Toggle Music">🎵</button>
+    <button id="btn-quality" class="icon-btn" title="Toggle HD / Performance Graphics">HD</button>
+  </div>
+
+  <!-- Floating Callout Toast -->
+  <div id="callout-toast"></div>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top-right">
+      <div class="hud-pill">
+        <span id="hud-mult" class="mult-badge">x1</span>
+        <span id="hud-score" class="score-val">000000</span>
+      </div>
+      <div class="hud-pill">
+        <span>🪙</span>
+        <span id="hud-coins" class="coins-val">0</span>
+      </div>
+      <button id="btn-pause" class="icon-btn" title="Pause (Esc)">⏸</button>
+    </div>
+
+    <!-- Sleek Single Express Alert Pill -->
+    <div id="express-alert" class="express-alert hidden">⚡ EXPRESS INCOMING</div>
+
+    <div id="powerup-stack"></div>
+
+    <!-- Bottom Left: Hoverboard + Live Telemetry -->
+    <div class="hud-bottom-left">
+      <button id="btn-hoverboard" title="Activate Hoverboard (H / Double-Tap Space)">
+        <span>🛹 BOARD</span>
+        <span id="hud-board-count" class="board-count-pill">5</span>
+      </button>
+      <div class="telemetry-row">
+        <span id="hud-speed" class="telemetry-pill">42 km/h</span>
+        <span id="hud-dist" class="telemetry-pill">0m</span>
+      </div>
+    </div>
+
+    <!-- Bottom Right: Color-Coded Arcade Action Pad (Click/Touch + Keyboard Glow) -->
+    <div class="arcade-controls">
+      <button id="ctrl-up" class="ctrl-btn ctrl-jump" title="Jump (↑ / W / Space)">
+        <span class="ctrl-arrow">▲</span>
+        <span class="ctrl-lbl">JUMP</span>
+      </button>
+      <div class="ctrl-mid-row">
+        <button id="ctrl-left" class="ctrl-btn ctrl-lane" title="Move Left (← / A)">◀</button>
+        <button id="ctrl-down" class="ctrl-btn ctrl-slide" title="Slide / Roll (↓ / S)">
+          <span class="ctrl-arrow">▼</span>
+          <span class="ctrl-lbl">SLIDE</span>
+        </button>
+        <button id="ctrl-right" class="ctrl-btn ctrl-lane" title="Move Right (→ / D)">▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Title Screen -->
+  <div id="screen-menu" class="overlay-screen">
+    <div class="panel">
+      <h1 class="logo-title">RAIL RUSH 3D</h1>
+      <div class="logo-sub">High-Speed Subway Runner</div>
+
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="stat-label">Best Score</div>
+          <div id="menu-highscore" class="stat-number">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Total Coins</div>
+          <div class="stat-number" style="color:#ffd700;">🪙 <span id="menu-coins">0</span></div>
+        </div>
+      </div>
+
+      <div class="mission-card">
+        <div>
+          <div class="stat-label" style="color:#00f5d4;">Active Mission</div>
+          <div id="menu-mission-text" style="font-weight:700;margin-top:2px;">Collect 50 coins in one run</div>
+        </div>
+        <span id="menu-mult-badge" class="mult-badge">x1</span>
+      </div>
+
+      <div class="visual-guide-row">
+        <span class="guide-pill guide-jump">▲ GREEN = JUMP</span>
+        <span class="guide-pill guide-slide">▼ ORANGE = SLIDE</span>
+        <span class="guide-pill guide-block">✕ RED = DODGE</span>
+      </div>
+
+      <button id="btn-play" class="btn-primary">▶ TAP TO RUN</button>
+      <div class="btn-secondary-row">
+        <button id="btn-shop" class="btn-secondary">🛒 SHOP &amp; RUNNERS</button>
+      </div>
+
+      <div class="controls-hint">
+        <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> Switch Lanes &nbsp;•&nbsp;
+        <kbd>↑</kbd> / <kbd>W</kbd> / <kbd>Space</kbd> Jump<br />
+        <kbd>↓</kbd> / <kbd>S</kbd> Slide &amp; Fast-Fall &nbsp;•&nbsp;
+        <kbd>H</kbd> or Double-Tap <kbd>Space</kbd> Hoverboard
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="screen-pause" class="overlay-screen hidden">
+    <div class="panel">
+      <h2 class="logo-title" style="font-size:36px;">PAUSED</h2>
+      <div class="logo-sub">Catch Your Breath</div>
+      <button id="btn-resume" class="btn-primary">▶ RESUME</button>
+      <div class="btn-secondary-row">
+        <button id="btn-restart-pause" class="btn-secondary">↻ RESTART</button>
+        <button id="btn-menu-pause" class="btn-secondary">🏠 MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="screen-gameover" class="overlay-screen hidden">
+    <div class="panel">
+      <div id="go-new-best" class="new-best-pill hidden">🏆 NEW HIGH SCORE!</div>
+      <h2 class="logo-title" style="font-size:38px;">BUSTED!</h2>
+      <div id="go-mission-status" class="logo-sub" style="letter-spacing:1px;color:#00f5d4;margin-bottom:16px;"></div>
+
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="stat-label">Score</div>
+          <div id="go-score" class="stat-number">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Best</div>
+          <div id="go-best" class="stat-number" style="color:#00f5d4;">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Coins</div>
+          <div id="go-coins" class="stat-number" style="color:#ffd700;">+0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Distance / Close Calls</div>
+          <div class="stat-number" style="font-size:18px;">
+            <span id="go-dist">0m</span> &nbsp;•&nbsp; <span id="go-nearmiss" style="color:#ffbe0b;">0</span>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-revive" class="btn-primary btn-revive hidden">⚡ REVIVE (🪙 100)</button>
+      <button id="btn-play-again" class="btn-primary">↻ RUN AGAIN</button>
+      <div class="btn-secondary-row">
+        <button id="btn-shop-go" class="btn-secondary">🛒 SHOP</button>
+        <button id="btn-menu-go" class="btn-secondary">🏠 MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shop & Upgrades Modal -->
+  <div id="screen-shop" class="overlay-screen hidden">
+    <div class="panel shop-panel">
+      <div class="shop-header">
+        <div class="shop-title">🛒 RAIL SHOP</div>
+        <div class="hud-pill" style="padding:6px 14px;">
+          <span>🪙</span>
+          <span id="shop-coins" class="coins-val">0</span>
+        </div>
+      </div>
+
+      <div class="shop-tabs">
+        <button class="shop-tab active" data-tab="characters">RUNNERS</button>
+        <button class="shop-tab" data-tab="boards">BOARDS</button>
+        <button class="shop-tab" data-tab="upgrades">UPGRADES</button>
+      </div>
+
+      <div id="shop-grid"></div>
+
+      <button id="btn-shop-close" class="btn-secondary" style="width:100%;margin-top:16px;">CLOSE SHOP</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/obstacles.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
